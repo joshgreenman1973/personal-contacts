@@ -1,0 +1,1137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14110d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Contacts">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Contacts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Newsreader:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f5f3ed;
+  --bg-2: #ebe7dc;
+  --panel: #ffffff;
+  --ink: #14110d;
+  --ink-2: #44403a;
+  --muted: #7a766d;
+  --line: #d9d4c5;
+  --line-soft: #e5e1d3;
+  --accent: #c0421b;
+  --accent-soft: #f7e6dc;
+  --ok: #2d6a3e;
+  --warn: #b8651a;
+  --highlight: #fffae8;
+  --shadow: 0 1px 2px rgba(20,17,13,0.04), 0 8px 24px rgba(20,17,13,0.06);
+  --radius: 8px;
+  --radius-lg: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root.auto {
+    --bg: #1a1815;
+    --bg-2: #211e1a;
+    --panel: #25221e;
+    --ink: #f2eee5;
+    --ink-2: #cdc7b9;
+    --muted: #8a8579;
+    --line: #34302a;
+    --line-soft: #2c2823;
+    --accent: #e07a4d;
+    --accent-soft: #3a2418;
+    --highlight: #2d2818;
+    --shadow: 0 1px 2px rgba(0,0,0,0.4), 0 8px 24px rgba(0,0,0,0.4);
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  font-feature-settings: 'ss01', 'cv11';
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+.serif { font-family: 'Newsreader', Georgia, serif; }
+.app { display: grid; grid-template-columns: 240px 360px 1fr; height: 100vh; }
+@media (max-width: 1100px) { .app { grid-template-columns: 200px 320px 1fr; } }
+@media (max-width: 850px) {
+  .app { grid-template-columns: 1fr; }
+  .sidebar { position: fixed; left: 0; top: 0; height: 100%; width: 80%; max-width: 300px; z-index: 30; transform: translateX(-100%); transition: transform 0.2s; }
+  .sidebar.show { transform: translateX(0); }
+  .sidebar-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 29; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .sidebar-backdrop.show { opacity: 1; pointer-events: auto; }
+  .list-pane { width: 100%; }
+  .list-pane.hide-mobile { display: none; }
+  .detail-pane { position: fixed; inset: 0; z-index: 20; background: var(--bg); transform: translateX(100%); transition: transform 0.2s; }
+  .detail-pane.show { transform: translateX(0); }
+  .detail-hero { padding: 70px 20px 20px; }
+  .detail-body { padding: 16px 20px 40px; }
+  .detail-name { font-size: 24px; }
+  .mobile-only { display: flex !important; }
+  .mobile-back, .mobile-menu { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-family: inherit; font-size: 13px; font-weight: 600; color: var(--ink); align-items: center; gap: 6px; z-index: 25; box-shadow: var(--shadow); display: flex; }
+  .mobile-back { left: 12px; display: none; }
+  .mobile-menu { right: 12px; }
+  .detail-pane.show ~ .mobile-back, .detail-pane.show + .mobile-back { display: flex; }
+  body.detail-open .mobile-back { display: flex; }
+  body.detail-open .mobile-menu { display: none; }
+  /* Add top padding to list pane so menu doesn't cover search */
+  .list-pane { padding-top: calc(env(safe-area-inset-top, 0px) + 50px); }
+  .search-bar { padding-top: 8px; }
+}
+@media (min-width: 851px) { .mobile-back, .mobile-menu, .sidebar-backdrop { display: none !important; } }
+
+/* ============ SIDEBAR ============ */
+.sidebar {
+  background: var(--bg-2);
+  border-right: 1px solid var(--line);
+  display: flex; flex-direction: column;
+  padding: 18px 14px;
+  overflow-y: auto;
+}
+.brand {
+  display: flex; align-items: center; gap: 10px;
+  padding: 0 6px 18px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.brand-mark {
+  width: 32px; height: 32px;
+  background: var(--ink); color: var(--bg);
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 8px;
+  font-family: 'Newsreader', serif;
+  font-weight: 600; font-size: 18px;
+  font-style: italic;
+}
+.brand-name {
+  font-weight: 700; font-size: 15px; letter-spacing: -0.01em;
+  font-family: 'Newsreader', serif;
+}
+.brand-sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+.nav-section { margin-bottom: 18px; }
+.nav-label {
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--muted); font-weight: 700;
+  padding: 0 8px 6px;
+}
+.nav-item {
+  display: flex; align-items: center; gap: 9px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px; font-weight: 500;
+  color: var(--ink-2);
+  position: relative;
+}
+.nav-item:hover { background: var(--line-soft); }
+.nav-item.active { background: var(--ink); color: var(--bg); }
+.nav-item.active .nav-count { background: rgba(255,255,255,0.16); color: var(--bg); }
+.nav-dot {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--muted); flex-shrink: 0;
+}
+.nav-item.active .nav-dot { background: var(--bg); }
+.nav-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-count {
+  font-size: 10px; font-weight: 700;
+  background: var(--line); color: var(--muted);
+  padding: 2px 7px; border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+  margin: 8px 0 0;
+}
+.stat {
+  background: var(--panel); border: 1px solid var(--line-soft);
+  padding: 9px 10px; border-radius: 6px;
+}
+.stat-val {
+  font-family: 'Newsreader', serif; font-weight: 600;
+  font-size: 22px; line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.stat-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 2px; }
+
+.theme-toggle {
+  margin-top: auto;
+  display: flex; gap: 4px;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+}
+.theme-toggle button {
+  flex: 1; padding: 5px 8px; border: none; background: transparent;
+  border-radius: 999px; cursor: pointer; font-size: 11px; font-weight: 600;
+  color: var(--muted); font-family: inherit;
+}
+.theme-toggle button.on { background: var(--ink); color: var(--bg); }
+
+/* ============ LIST PANE ============ */
+.list-pane {
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+.search-bar {
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--line-soft);
+  position: relative;
+}
+.search-input-wrap {
+  position: relative;
+}
+.search-input-wrap svg {
+  position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+  width: 14px; height: 14px; color: var(--muted); pointer-events: none;
+}
+.search-input {
+  width: 100%; padding: 9px 32px 9px 32px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg);
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--ink);
+}
+.search-input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+.kbd {
+  position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
+  font-size: 10px; padding: 2px 6px; border: 1px solid var(--line);
+  border-radius: 4px; color: var(--muted); background: var(--bg-2);
+  font-weight: 600; pointer-events: none;
+}
+.sort-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 16px;
+  font-size: 11px; color: var(--muted);
+  border-bottom: 1px solid var(--line-soft);
+}
+.sort-row b { color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 700; }
+.sort-row select {
+  margin-left: auto;
+  font-family: inherit; font-size: 11px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+  padding: 3px 6px; border-radius: 5px;
+  font-weight: 500;
+}
+.list-scroll {
+  flex: 1; overflow-y: auto;
+  scroll-behavior: smooth;
+}
+.list-section-head {
+  position: sticky; top: 0; z-index: 2;
+  background: var(--panel);
+  font-family: 'Newsreader', serif;
+  font-weight: 700;
+  font-size: 14px;
+  padding: 6px 16px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line-soft);
+}
+.row {
+  display: flex; align-items: center; gap: 11px;
+  padding: 9px 16px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--line-soft);
+  position: relative;
+}
+.row:hover { background: var(--bg-2); }
+.row.active { background: var(--accent-soft); }
+.row.active::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+  width: 3px; background: var(--accent);
+}
+.avatar {
+  width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 12px; color: white;
+  flex-shrink: 0; background-size: cover; background-position: center;
+  font-family: 'Newsreader', serif; font-style: italic;
+}
+.row-body { flex: 1; min-width: 0; }
+.row-name {
+  font-weight: 600; font-size: 13.5px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.row-name b { background: var(--highlight); padding: 0 1px; font-weight: inherit; }
+.row-meta {
+  font-size: 11.5px; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  margin-top: 1px;
+}
+.row-side {
+  display: flex; flex-direction: column; align-items: flex-end; gap: 3px;
+  flex-shrink: 0;
+}
+.src-dots { display: flex; gap: 2px; }
+.src-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+}
+.src-apple { background: #888; }
+.src-calendar { background: #4a7fa3; }
+.src-gmail { background: #c0421b; }
+.src-google { background: #d4a017; }
+.row-tag {
+  font-size: 9px; font-weight: 700; letter-spacing: 0.04em;
+  padding: 2px 6px; border-radius: 3px;
+  background: var(--ink); color: var(--bg);
+  text-transform: uppercase;
+}
+.empty-state {
+  padding: 40px 24px; text-align: center; color: var(--muted);
+  font-size: 13px;
+}
+.alpha-rail {
+  position: absolute; right: 2px; top: 50%; transform: translateY(-50%);
+  display: flex; flex-direction: column; gap: 0;
+  font-size: 9px; font-weight: 700;
+  color: var(--muted);
+  user-select: none;
+  z-index: 3;
+}
+.alpha-rail span {
+  padding: 1px 4px; cursor: pointer; line-height: 1.1;
+}
+.alpha-rail span.has { color: var(--ink-2); }
+.alpha-rail span:hover { color: var(--accent); }
+
+/* ============ DETAIL PANE ============ */
+.detail-pane {
+  background: var(--bg);
+  overflow-y: auto;
+  display: flex; flex-direction: column;
+}
+.detail-empty {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  color: var(--muted); padding: 40px;
+  text-align: center;
+}
+.detail-empty-icon {
+  width: 64px; height: 64px; border-radius: 50%;
+  background: var(--bg-2); border: 1px dashed var(--line);
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 16px; font-size: 24px;
+  font-family: 'Newsreader', serif; font-style: italic; color: var(--muted);
+}
+.detail {
+  padding: 0;
+  max-width: 760px; width: 100%; margin: 0 auto;
+}
+.detail-hero {
+  padding: 36px 44px 24px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--panel);
+}
+.detail-hero-row {
+  display: flex; align-items: flex-start; gap: 20px;
+}
+.detail-avatar {
+  width: 84px; height: 84px; border-radius: 50%;
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Newsreader', serif; font-style: italic;
+  font-size: 32px; font-weight: 600; color: white;
+  background-size: cover; background-position: center;
+  box-shadow: var(--shadow);
+}
+.detail-meta { flex: 1; min-width: 0; padding-top: 4px; }
+.detail-name {
+  font-family: 'Newsreader', serif;
+  font-weight: 700;
+  font-size: 30px;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+  margin: 0 0 4px;
+  color: var(--ink);
+}
+.detail-org {
+  font-size: 13.5px; color: var(--ink-2);
+  margin-bottom: 8px;
+}
+.detail-org-title { color: var(--muted); }
+.detail-badges {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  margin-top: 4px;
+}
+.badge {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 3px 8px; border-radius: 999px;
+  background: var(--bg-2); color: var(--ink-2);
+  border: 1px solid var(--line-soft);
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.badge .src-dot { width: 5px; height: 5px; }
+.badge.merged { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+.action-bar {
+  display: flex; gap: 6px; margin-top: 14px;
+}
+.action {
+  border: 1px solid var(--line); background: var(--panel);
+  padding: 7px 12px; border-radius: 6px;
+  font-family: inherit; font-size: 12px; font-weight: 600;
+  color: var(--ink-2); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+  text-decoration: none;
+  transition: all 0.1s;
+}
+.action:hover { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.action svg { width: 12px; height: 12px; }
+.action.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.action.primary:hover { background: var(--accent); border-color: var(--accent); }
+
+.detail-body { padding: 24px 44px 60px; }
+.detail-section {
+  background: var(--panel); border-radius: var(--radius-lg);
+  border: 1px solid var(--line-soft);
+  margin-bottom: 14px;
+  overflow: hidden;
+}
+.detail-section h3 {
+  font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--muted); font-weight: 700;
+  margin: 0;
+  padding: 12px 18px 8px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.field-row {
+  display: flex; align-items: flex-start; gap: 14px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.field-row:last-child { border-bottom: none; }
+.field-row:hover { background: var(--bg-2); }
+.field-key {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.05em;
+  text-transform: uppercase; color: var(--muted);
+  width: 78px; padding-top: 3px; flex-shrink: 0;
+}
+.field-val { flex: 1; font-size: 13.5px; color: var(--ink); word-break: break-word; }
+.field-val a { color: var(--accent); text-decoration: none; }
+.field-val a:hover { text-decoration: underline; }
+.copy-btn {
+  opacity: 0; background: transparent; border: 1px solid var(--line);
+  padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 600;
+  color: var(--muted); cursor: pointer; font-family: inherit;
+  transition: opacity 0.1s;
+}
+.field-row:hover .copy-btn { opacity: 1; }
+.copy-btn:hover { color: var(--ink); border-color: var(--ink); }
+.copy-btn.copied { color: var(--ok); border-color: var(--ok); }
+
+.notes-block {
+  padding: 14px 18px 18px;
+  font-family: 'Newsreader', serif;
+  font-size: 15px; line-height: 1.55;
+  white-space: pre-wrap;
+  color: var(--ink);
+}
+
+.detail-footer {
+  padding: 14px 44px 24px;
+  border-top: 1px solid var(--line-soft);
+  display: flex; gap: 6px; flex-wrap: wrap;
+  font-size: 11px; color: var(--muted);
+}
+.tag-chip {
+  background: var(--bg-2); border: 1px solid var(--line-soft);
+  padding: 3px 9px; border-radius: 999px;
+  font-size: 11px; font-weight: 500; color: var(--ink-2);
+}
+
+/* ============ TOAST ============ */
+.toast {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+  background: var(--ink); color: var(--bg);
+  padding: 8px 16px; border-radius: 8px;
+  font-size: 13px; font-weight: 500;
+  box-shadow: var(--shadow);
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+  z-index: 100;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(-4px); }
+
+/* ============ LOADING ============ */
+.loading { padding: 40px 20px; text-align: center; color: var(--muted); font-size: 13px; }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--line); border-radius: 5px; border: 2px solid var(--bg); }
+::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+</style>
+</head>
+<body>
+<div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+<button class="mobile-menu" id="open-sidebar">☰ Menu</button>
+<button class="mobile-back" id="back-to-list">‹ Back</button>
+<div class="app">
+  <!-- ===================== SIDEBAR ===================== -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">G</div>
+      <div>
+        <div class="brand-name">Greenman</div>
+        <div class="brand-sub">Personal contacts</div>
+      </div>
+    </div>
+
+    <div class="nav-section">
+      <div class="nav-label">Views</div>
+      <div class="nav-item active" data-filter="all">
+        <span class="nav-dot"></span>
+        <span class="nav-text">All contacts</span>
+        <span class="nav-count" id="count-all">—</span>
+      </div>
+      <div class="nav-item" data-filter="email">
+        <span class="nav-dot"></span>
+        <span class="nav-text">Has email</span>
+        <span class="nav-count" id="count-email">—</span>
+      </div>
+      <div class="nav-item" data-filter="phone">
+        <span class="nav-dot"></span>
+        <span class="nav-text">Has phone</span>
+        <span class="nav-count" id="count-phone">—</span>
+      </div>
+      <div class="nav-item" data-filter="notes">
+        <span class="nav-dot"></span>
+        <span class="nav-text">Has notes</span>
+        <span class="nav-count" id="count-notes">—</span>
+      </div>
+      <div class="nav-item" data-filter="multi">
+        <span class="nav-dot"></span>
+        <span class="nav-text">Multi-source</span>
+        <span class="nav-count" id="count-multi">—</span>
+      </div>
+    </div>
+
+    <div class="nav-section">
+      <div class="nav-label">Sources</div>
+      <div class="nav-item" data-filter="src-apple">
+        <span class="src-dot src-apple" style="width:8px;height:8px;border-radius:50%;"></span>
+        <span class="nav-text">Apple Contacts</span>
+        <span class="nav-count" id="count-apple">—</span>
+      </div>
+      <div class="nav-item" data-filter="src-gmail">
+        <span class="src-dot src-gmail" style="width:8px;height:8px;border-radius:50%;"></span>
+        <span class="nav-text">Gmail / Vital City</span>
+        <span class="nav-count" id="count-gmail">—</span>
+      </div>
+      <div class="nav-item" data-filter="src-calendar">
+        <span class="src-dot src-calendar" style="width:8px;height:8px;border-radius:50%;"></span>
+        <span class="nav-text">Calendar</span>
+        <span class="nav-count" id="count-cal">—</span>
+      </div>
+      <div class="nav-item" data-filter="src-google">
+        <span class="src-dot src-google" style="width:8px;height:8px;border-radius:50%;"></span>
+        <span class="nav-text">Google Contacts</span>
+        <span class="nav-count" id="count-google">—</span>
+      </div>
+    </div>
+
+    <div class="nav-section">
+      <div class="nav-label">At a glance</div>
+      <div class="stat-grid">
+        <div class="stat"><div class="stat-val" id="stat-total">—</div><div class="stat-label">Contacts</div></div>
+        <div class="stat"><div class="stat-val" id="stat-merged">—</div><div class="stat-label">Merged</div></div>
+        <div class="stat"><div class="stat-val" id="stat-org">—</div><div class="stat-label">With org</div></div>
+        <div class="stat"><div class="stat-val" id="stat-photo">—</div><div class="stat-label">With photo</div></div>
+      </div>
+    </div>
+
+    <div class="theme-toggle">
+      <button data-theme="auto" class="on">Auto</button>
+      <button data-theme="light">Light</button>
+      <button data-theme="dark">Dark</button>
+    </div>
+  </aside>
+
+  <!-- ===================== LIST PANE ===================== -->
+  <section class="list-pane">
+    <div class="search-bar">
+      <div class="search-input-wrap">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="5"/><path d="m11 11 3 3"/></svg>
+        <input type="search" class="search-input" id="q" placeholder="Search name, email, phone, org, notes…" autofocus autocomplete="off">
+        <span class="kbd">⌘K</span>
+      </div>
+    </div>
+    <div class="sort-row">
+      <span><b id="visible-count">0</b> results</span>
+      <select id="sort">
+        <option value="alpha">A → Z</option>
+        <option value="alpha-desc">Z → A</option>
+        <option value="merged">Most merged first</option>
+        <option value="recent">Most info first</option>
+      </select>
+    </div>
+    <div class="list-scroll" id="list" tabindex="0"><div class="loading">Loading contacts…</div></div>
+    <div class="alpha-rail" id="alpha-rail"></div>
+  </section>
+
+  <!-- ===================== DETAIL PANE ===================== -->
+  <main class="detail-pane" id="detail">
+    <div class="detail-empty">
+      <div class="detail-empty-icon">+</div>
+      <div style="font-family:'Newsreader',serif;font-size:18px;color:var(--ink);font-weight:600;margin-bottom:4px;">Select a contact</div>
+      <div>Search above or pick someone from the list. Use ↑/↓ to navigate.</div>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let contacts = [];
+let filtered = [];
+let activeFilter = 'all';
+let activeSort = 'alpha';
+let selectedId = null;
+let queryStr = '';
+let photosAvailable = false;
+const photoCache = new Map();
+
+const PALETTE = ['#c0421b', '#1a4f6e', '#2d6a3e', '#7a4391', '#b8651a', '#3a6e84', '#8b5e3c', '#5a6e2d', '#9c3a5b', '#436278'];
+function colorFor(s) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return PALETTE[Math.abs(h) % PALETTE.length];
+}
+
+async function sha1Hex(str) {
+  const buf = new TextEncoder().encode(str);
+  const hash = await crypto.subtle.digest('SHA-1', buf);
+  return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2,'0')).join('').slice(0, 16);
+}
+
+async function photoKey(c) {
+  const name = (c.name || '').toLowerCase().trim();
+  const emailOrPhone = c.emails[0]?.value || (c.phones[0]?.norm || '');
+  return sha1Hex(`${name}|${emailOrPhone}`);
+}
+
+function initials(name) {
+  if (!name) return '?';
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0] || '') + (parts.length > 1 ? parts[parts.length-1]?.[0] : '')).toUpperCase() || '?';
+}
+
+function cleanType(t) {
+  if (!t) return '';
+  return t.split(',').map(s => s.trim()).filter(s => s && !/^(INTERNET|PREF|VOICE)$/i.test(s))[0] || '';
+}
+
+function escapeHtml(s) {
+  return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function highlight(text, terms) {
+  if (!terms.length) return escapeHtml(text);
+  const re = new RegExp('(' + terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|') + ')', 'ig');
+  return escapeHtml(text).replace(re, '<b>$1</b>');
+}
+
+function fmtPhone(p) {
+  const d = (p || '').replace(/\D/g, '');
+  if (d.length === 10) return `(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}`;
+  if (d.length === 11 && d.startsWith('1')) return `+1 (${d.slice(1,4)}) ${d.slice(4,7)}-${d.slice(7)}`;
+  return p;
+}
+
+function fmtSource(s) { return ({apple:'Apple',gmail:'Gmail',calendar:'Calendar',google:'Google'})[s] || s; }
+
+async function buildAvatar(el, c, size) {
+  if (!photosAvailable) {
+    el.style.background = colorFor(c.name || 'x');
+    el.textContent = initials(c.name);
+    return;
+  }
+  const key = await photoKey(c);
+  if (photoCache.get(key) === false) {
+    // already checked, no photo
+    el.style.background = colorFor(c.name || 'x');
+    el.textContent = initials(c.name);
+    return;
+  }
+  if (photoCache.has(key)) {
+    el.style.backgroundImage = `url(photos/${key}.jpg)`;
+    el.textContent = '';
+    return;
+  }
+  // Probe by attempting to load
+  const img = new Image();
+  img.onload = () => {
+    photoCache.set(key, true);
+    el.style.backgroundImage = `url(photos/${key}.jpg)`;
+    el.textContent = '';
+  };
+  img.onerror = () => {
+    photoCache.set(key, false);
+    el.style.background = colorFor(c.name || 'x');
+    el.textContent = initials(c.name);
+  };
+  el.style.background = colorFor(c.name || 'x');
+  el.textContent = initials(c.name);
+  img.src = `photos/${key}.jpg`;
+}
+
+function applyFilters() {
+  const q = queryStr.trim().toLowerCase();
+  const terms = q.split(/\s+/).filter(Boolean);
+  filtered = contacts.filter(c => {
+    if (activeFilter === 'email' && c.emails.length === 0) return false;
+    if (activeFilter === 'phone' && c.phones.length === 0) return false;
+    if (activeFilter === 'notes' && c.notes.length === 0) return false;
+    if (activeFilter === 'multi' && c.sources.length < 2) return false;
+    if (activeFilter === 'src-apple' && !c.sources.includes('apple')) return false;
+    if (activeFilter === 'src-gmail' && !c.sources.includes('gmail')) return false;
+    if (activeFilter === 'src-calendar' && !c.sources.includes('calendar')) return false;
+    if (activeFilter === 'src-google' && !c.sources.includes('google')) return false;
+    if (terms.length === 0) return true;
+    return terms.every(t => c._search.includes(t));
+  });
+
+  // sort
+  if (activeSort === 'alpha') filtered.sort((a,b) => (a.name||'').toLowerCase().localeCompare((b.name||'').toLowerCase()));
+  else if (activeSort === 'alpha-desc') filtered.sort((a,b) => (b.name||'').toLowerCase().localeCompare((a.name||'').toLowerCase()));
+  else if (activeSort === 'merged') filtered.sort((a,b) => b.sources.length - a.sources.length || (a.name||'').toLowerCase().localeCompare((b.name||'').toLowerCase()));
+  else if (activeSort === 'recent') filtered.sort((a,b) => {
+    const score = c => c.emails.length*3 + c.phones.length*2 + (c.org?2:0) + c.notes.length + c.urls.length + c.addresses.length;
+    return score(b) - score(a) || (a.name||'').toLowerCase().localeCompare((b.name||'').toLowerCase());
+  });
+
+  document.getElementById('visible-count').textContent = filtered.length.toLocaleString();
+  renderList();
+  renderAlphaRail();
+}
+
+function renderList() {
+  const el = document.getElementById('list');
+  if (filtered.length === 0) {
+    el.innerHTML = '<div class="empty-state">No matches.</div>';
+    return;
+  }
+  const cap = 800;
+  const visible = filtered.slice(0, cap);
+  const terms = queryStr.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const html = [];
+  let lastLetter = null;
+  for (const c of visible) {
+    if (activeSort === 'alpha' || activeSort === 'alpha-desc') {
+      const letter = (c.name?.[0] || '#').toUpperCase().replace(/[^A-Z]/, '#');
+      if (letter !== lastLetter) {
+        html.push(`<div class="list-section-head" data-letter="${letter}">${letter}</div>`);
+        lastLetter = letter;
+      }
+    }
+    const sub = c.org || (c.emails[0]?.value) || (c.phones[0] ? fmtPhone(c.phones[0].value) : '');
+    const dots = c.sources.map(s => `<span class="src-dot src-${s}"></span>`).join('');
+    const mergedTag = c.sources.length > 1 ? `<span class="row-tag">${c.sources.length}×</span>` : '';
+    html.push(`<div class="row ${c.id===selectedId?'active':''}" data-id="${c.id}">
+      <div class="avatar" data-cid="${c.id}"></div>
+      <div class="row-body">
+        <div class="row-name">${highlight(c.name || '(no name)', terms)}</div>
+        <div class="row-meta">${highlight(sub, terms)}</div>
+      </div>
+      <div class="row-side"><div class="src-dots">${dots}</div>${mergedTag}</div>
+    </div>`);
+  }
+  if (filtered.length > cap) {
+    html.push(`<div class="empty-state">Showing first ${cap.toLocaleString()} of ${filtered.length.toLocaleString()}. Refine the search to narrow down.</div>`);
+  }
+  el.innerHTML = html.join('');
+
+  // Lazy-load avatars in view
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        const cid = parseInt(e.target.dataset.cid);
+        const c = contacts.find(x => x.id === cid);
+        if (c) buildAvatar(e.target, c, 36);
+        observer.unobserve(e.target);
+      }
+    });
+  }, { root: el, rootMargin: '200px' });
+  el.querySelectorAll('.avatar').forEach(a => observer.observe(a));
+}
+
+function renderAlphaRail() {
+  const rail = document.getElementById('alpha-rail');
+  if (activeSort !== 'alpha' && activeSort !== 'alpha-desc') { rail.innerHTML = ''; return; }
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const hasLetter = new Set();
+  filtered.forEach(c => hasLetter.add((c.name?.[0] || '#').toUpperCase()));
+  rail.innerHTML = letters.split('').map(l => `<span class="${hasLetter.has(l)?'has':''}" data-letter="${l}">${l}</span>`).join('');
+}
+
+document.getElementById('alpha-rail').addEventListener('click', e => {
+  if (!e.target.dataset.letter) return;
+  const letter = e.target.dataset.letter;
+  const heads = document.querySelectorAll('.list-section-head');
+  for (const h of heads) {
+    if (h.dataset.letter === letter) { h.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
+  }
+});
+
+document.getElementById('list').addEventListener('click', e => {
+  const row = e.target.closest('.row');
+  if (!row) return;
+  selectContact(parseInt(row.dataset.id));
+});
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => t.classList.remove('show'), 1500);
+}
+
+async function selectContact(id) {
+  selectedId = id;
+  document.querySelectorAll('.row').forEach(r => r.classList.toggle('active', parseInt(r.dataset.id) === id));
+  const c = contacts.find(x => x.id === id);
+  if (!c) return;
+  await renderDetail(c);
+  // mobile: slide detail pane in
+  if (window.matchMedia('(max-width: 850px)').matches) {
+    document.querySelector('.detail-pane').classList.add('show');
+    document.body.classList.add('detail-open');
+  }
+}
+
+document.getElementById('back-to-list').addEventListener('click', () => {
+  document.querySelector('.detail-pane').classList.remove('show');
+  document.body.classList.remove('detail-open');
+});
+
+async function renderDetail(c) {
+  const el = document.getElementById('detail');
+  const orgLine = [c.title, c.org].filter(Boolean).join(' · ');
+  const sources = c.sources.map(s => `<span class="badge"><span class="src-dot src-${s}"></span>${fmtSource(s)}</span>`).join('');
+  const mergedBadge = c.sources.length > 1 ? `<span class="badge merged">Merged ${c.sources.length}× sources</span>` : '';
+
+  const emailHtml = c.emails.map(e => `<div class="field-row">
+    <div class="field-key">${escapeHtml(cleanType(e.type)||'Email')}</div>
+    <div class="field-val"><a href="mailto:${escapeHtml(e.value)}">${escapeHtml(e.value)}</a></div>
+    <button class="copy-btn" data-copy="${escapeHtml(e.value)}">Copy</button>
+  </div>`).join('');
+
+  const phoneHtml = c.phones.map(p => `<div class="field-row">
+    <div class="field-key">${escapeHtml(cleanType(p.type)||'Phone')}</div>
+    <div class="field-val"><a href="tel:${escapeHtml(p.value)}">${escapeHtml(fmtPhone(p.value))}</a></div>
+    <button class="copy-btn" data-copy="${escapeHtml(p.value)}">Copy</button>
+  </div>`).join('');
+
+  const addrHtml = c.addresses.map(a => `<div class="field-row">
+    <div class="field-key">${escapeHtml(cleanType(a.type)||'Address')}</div>
+    <div class="field-val"><a href="https://maps.apple.com/?q=${encodeURIComponent(a.value)}" target="_blank">${escapeHtml(a.value)}</a></div>
+    <button class="copy-btn" data-copy="${escapeHtml(a.value)}">Copy</button>
+  </div>`).join('');
+
+  const urlHtml = c.urls.map(u => `<div class="field-row">
+    <div class="field-key">${escapeHtml(u.type||'Link')}</div>
+    <div class="field-val"><a href="${escapeHtml(u.value)}" target="_blank" rel="noopener">${escapeHtml(u.value)}</a></div>
+  </div>`).join('');
+
+  const otherRows = [];
+  if (c.birthdays.length) otherRows.push(`<div class="field-row"><div class="field-key">Birthday</div><div class="field-val">${escapeHtml(c.birthdays.join(', '))}</div></div>`);
+  if (c.nickname) otherRows.push(`<div class="field-row"><div class="field-key">Nickname</div><div class="field-val">${escapeHtml(c.nickname)}</div></div>`);
+
+  const primaryEmail = c.emails[0]?.value;
+  const primaryPhone = c.phones[0]?.value;
+
+  el.innerHTML = `<div class="detail">
+    <div class="detail-hero">
+      <div class="detail-hero-row">
+        <div class="detail-avatar" id="hero-avatar"></div>
+        <div class="detail-meta">
+          <h1 class="detail-name">${escapeHtml(c.name || '(no name)')}</h1>
+          ${orgLine ? `<div class="detail-org">${c.title ? `<b>${escapeHtml(c.title)}</b>${c.org ? ' · ' : ''}` : ''}${c.org ? `<span class="detail-org-title">${escapeHtml(c.org)}</span>` : ''}</div>` : ''}
+          <div class="detail-badges">${sources}${mergedBadge}</div>
+          <div class="action-bar">
+            ${primaryEmail ? `<a class="action primary" href="mailto:${escapeHtml(primaryEmail)}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="m2.5 4.5 5.5 4 5.5-4"/></svg>Email</a>` : ''}
+            ${primaryPhone ? `<a class="action" href="tel:${escapeHtml(primaryPhone)}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 3.5c0-.6.5-1 1-1h1.6c.4 0 .8.3.9.7l.7 2.4c.1.4 0 .8-.3 1l-1 .8c.7 1.6 2 2.9 3.6 3.6l.8-1c.2-.3.6-.4 1-.3l2.4.7c.4.1.7.5.7.9V13c0 .6-.4 1-1 1A10 10 0 0 1 3 3.5z"/></svg>Call</a>` : ''}
+            <button class="action" id="copy-vcard"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="3" width="9" height="11" rx="1.5"/><path d="M11 3V2a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h1"/></svg>Copy vCard</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="detail-body">
+      ${emailHtml ? `<div class="detail-section"><h3>Email · ${c.emails.length}</h3>${emailHtml}</div>` : ''}
+      ${phoneHtml ? `<div class="detail-section"><h3>Phone · ${c.phones.length}</h3>${phoneHtml}</div>` : ''}
+      ${addrHtml ? `<div class="detail-section"><h3>Addresses · ${c.addresses.length}</h3>${addrHtml}</div>` : ''}
+      ${urlHtml ? `<div class="detail-section"><h3>Links</h3>${urlHtml}</div>` : ''}
+      ${otherRows.length ? `<div class="detail-section"><h3>Other</h3>${otherRows.join('')}</div>` : ''}
+      ${c.notes.length ? `<div class="detail-section"><h3>Notes</h3><div class="notes-block">${escapeHtml(c.notes.join('\n\n——\n\n'))}</div></div>` : ''}
+    </div>
+
+    ${c.categories.length ? `<div class="detail-footer">${c.categories.map(t => `<span class="tag-chip">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+  </div>`;
+
+  buildAvatar(document.getElementById('hero-avatar'), c, 84);
+
+  el.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      navigator.clipboard.writeText(btn.dataset.copy);
+      btn.textContent = 'Copied';
+      btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1200);
+    });
+  });
+
+  const vcardBtn = document.getElementById('copy-vcard');
+  if (vcardBtn) {
+    vcardBtn.addEventListener('click', () => {
+      const vcf = buildVCard(c);
+      navigator.clipboard.writeText(vcf);
+      showToast('vCard copied to clipboard');
+    });
+  }
+}
+
+function buildVCard(c) {
+  const lines = ['BEGIN:VCARD', 'VERSION:3.0'];
+  lines.push(`FN:${c.name}`);
+  if (c.last || c.first) lines.push(`N:${c.last||''};${c.first||''};${c.middle||''};;`);
+  if (c.org) lines.push(`ORG:${c.org}`);
+  if (c.title) lines.push(`TITLE:${c.title}`);
+  c.emails.forEach(e => lines.push(`EMAIL;TYPE=${e.type||'INTERNET'}:${e.value}`));
+  c.phones.forEach(p => lines.push(`TEL;TYPE=${p.type||'CELL'}:${p.value}`));
+  c.addresses.forEach(a => lines.push(`ADR;TYPE=${a.type||'HOME'}:;;${a.value};;;`));
+  c.urls.forEach(u => lines.push(`URL:${u.value}`));
+  if (c.notes.length) lines.push(`NOTE:${c.notes.join(' / ').replace(/\n/g,'\\n')}`);
+  lines.push('END:VCARD');
+  return lines.join('\n');
+}
+
+// Sidebar filter clicks
+document.querySelector('.sidebar').addEventListener('click', e => {
+  const item = e.target.closest('.nav-item');
+  if (!item) return;
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  item.classList.add('active');
+  activeFilter = item.dataset.filter;
+  applyFilters();
+  // auto-close on mobile
+  if (window.matchMedia('(max-width: 850px)').matches) {
+    document.querySelector('.sidebar').classList.remove('show');
+    document.getElementById('sidebar-backdrop').classList.remove('show');
+  }
+});
+
+// Sort
+document.getElementById('sort').addEventListener('change', e => {
+  activeSort = e.target.value;
+  applyFilters();
+});
+
+// Search
+let qTimer;
+document.getElementById('q').addEventListener('input', e => {
+  clearTimeout(qTimer);
+  qTimer = setTimeout(() => { queryStr = e.target.value; applyFilters(); }, 80);
+});
+
+// Keyboard
+document.addEventListener('keydown', e => {
+  if (e.key === '/' || ((e.metaKey || e.ctrlKey) && e.key === 'k')) {
+    e.preventDefault(); document.getElementById('q').focus(); document.getElementById('q').select();
+  } else if (e.key === 'Escape') {
+    document.getElementById('q').blur();
+  } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (document.activeElement.id === 'q' || document.activeElement.id === 'list' || document.activeElement.tagName === 'BODY') {
+      e.preventDefault();
+      const idx = filtered.findIndex(c => c.id === selectedId);
+      const next = e.key === 'ArrowDown' ? Math.min(idx + 1, filtered.length - 1) : Math.max(idx - 1, 0);
+      if (filtered[next]) {
+        selectContact(filtered[next].id);
+        const row = document.querySelector(`.row[data-id="${filtered[next].id}"]`);
+        if (row) row.scrollIntoView({ block: 'nearest' });
+      }
+    }
+  }
+});
+
+// Theme toggle
+document.querySelector('.theme-toggle').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-theme]');
+  if (!btn) return;
+  document.querySelectorAll('.theme-toggle button').forEach(b => b.classList.toggle('on', b === btn));
+  const theme = btn.dataset.theme;
+  document.documentElement.classList.remove('auto', 'light', 'dark');
+  document.documentElement.classList.add(theme);
+  if (theme === 'dark') {
+    document.documentElement.style.colorScheme = 'dark';
+  } else if (theme === 'light') {
+    document.documentElement.style.colorScheme = 'light';
+  } else {
+    document.documentElement.style.colorScheme = '';
+  }
+  localStorage.setItem('theme', theme);
+});
+const savedTheme = localStorage.getItem('theme') || 'auto';
+document.querySelectorAll('.theme-toggle button').forEach(b => b.classList.toggle('on', b.dataset.theme === savedTheme));
+document.documentElement.classList.add(savedTheme);
+if (savedTheme === 'dark') document.documentElement.style.colorScheme = 'dark';
+else if (savedTheme === 'light') document.documentElement.style.colorScheme = 'light';
+
+// ===================== Encryption layer =====================
+async function deriveKey(passphrase, saltB64, iters) {
+  const salt = Uint8Array.from(atob(saltB64), c => c.charCodeAt(0));
+  const baseKey = await crypto.subtle.importKey('raw', new TextEncoder().encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations: iters, hash: 'SHA-256' },
+    baseKey,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['decrypt']
+  );
+}
+async function decryptBlob(key, payload) {
+  const iv = Uint8Array.from(atob(payload.iv), c => c.charCodeAt(0));
+  const ct = Uint8Array.from(atob(payload.ct), c => c.charCodeAt(0));
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+  return new TextDecoder().decode(plain);
+}
+async function tryDecryptWith(passphrase, envelope) {
+  const key = await deriveKey(passphrase, envelope.check.salt, envelope.check.iters);
+  try {
+    const sentinel = await decryptBlob(key, envelope.check);
+    if (sentinel !== 'contacts-db-ok') throw new Error('bad sentinel');
+  } catch (err) {
+    return null;
+  }
+  // Reuse iters/salt scheme for each payload
+  const cKey = await deriveKey(passphrase, envelope.contacts.salt, envelope.contacts.iters);
+  const sKey = await deriveKey(passphrase, envelope.stats.salt, envelope.stats.iters);
+  const contactsText = await decryptBlob(cKey, envelope.contacts);
+  const statsText = await decryptBlob(sKey, envelope.stats);
+  return { contacts: JSON.parse(contactsText), stats: JSON.parse(statsText) };
+}
+
+function unlockPrompt(onUnlock) {
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;background:var(--bg);z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;';
+  overlay.innerHTML = `
+    <form style="max-width:380px;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:32px;box-shadow:var(--shadow);">
+      <div style="font-family:'Newsreader',serif;font-weight:700;font-size:26px;letter-spacing:-0.01em;margin-bottom:6px;">Unlock contacts</div>
+      <div style="color:var(--muted);font-size:13px;margin-bottom:22px;">Enter the passphrase to decrypt the database.</div>
+      <input type="password" autocomplete="current-password" autofocus style="width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-family:inherit;font-size:15px;margin-bottom:8px;" placeholder="Passphrase" />
+      <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin:8px 0 16px;"><input type="checkbox" id="remember" checked /> Remember on this device</label>
+      <div id="unlock-err" style="color:var(--accent);font-size:12px;margin-bottom:12px;display:none;">Wrong passphrase.</div>
+      <button type="submit" style="width:100%;background:var(--ink);color:var(--bg);border:none;padding:12px;border-radius:8px;font-family:inherit;font-weight:700;font-size:14px;cursor:pointer;">Unlock</button>
+    </form>`;
+  document.body.appendChild(overlay);
+  const input = overlay.querySelector('input[type=password]');
+  const err = overlay.querySelector('#unlock-err');
+  overlay.querySelector('form').addEventListener('submit', async e => {
+    e.preventDefault();
+    err.style.display = 'none';
+    input.disabled = true;
+    const result = await onUnlock(input.value, overlay.querySelector('#remember').checked);
+    if (!result) {
+      err.style.display = 'block';
+      input.disabled = false;
+      input.select();
+    } else {
+      overlay.remove();
+    }
+  });
+}
+
+async function loadData() {
+  // 1) Try the encrypted bundle (production / mobile)
+  let envelope = null;
+  try {
+    const r = await fetch('encrypted.json', { cache: 'no-store' });
+    if (r.ok) envelope = await r.json();
+  } catch {}
+
+  if (envelope) {
+    const saved = localStorage.getItem('contactsPassphrase');
+    if (saved) {
+      const res = await tryDecryptWith(saved, envelope);
+      if (res) return res;
+      localStorage.removeItem('contactsPassphrase');
+    }
+    return new Promise(resolve => {
+      unlockPrompt(async (passphrase, remember) => {
+        const res = await tryDecryptWith(passphrase, envelope);
+        if (!res) return null;
+        if (remember) localStorage.setItem('contactsPassphrase', passphrase);
+        resolve(res);
+        return true;
+      });
+    });
+  }
+
+  // 2) Fall back to local plaintext (development on Mac)
+  const [contacts, stats] = await Promise.all([
+    fetch('contacts.json').then(r => r.json()),
+    fetch('stats.json').then(r => r.json()),
+  ]);
+  return { contacts, stats };
+}
+
+// Register service worker so we install/work offline
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// Mobile sidebar / detail toggling
+const sidebar = document.querySelector('.sidebar');
+const backdrop = document.getElementById('sidebar-backdrop');
+const openSidebarBtn = document.getElementById('open-sidebar');
+if (openSidebarBtn) {
+  openSidebarBtn.addEventListener('click', () => { sidebar.classList.add('show'); backdrop.classList.add('show'); });
+  backdrop.addEventListener('click', () => { sidebar.classList.remove('show'); backdrop.classList.remove('show'); });
+}
+
+// Detect whether photos directory exists (only on local dev / decrypted mode w/ photos folder)
+fetch('photos/index.txt', { method: 'HEAD' }).then(r => { photosAvailable = r.ok; }).catch(() => {});
+// Heuristic: if we're on file:// or localhost AND no encrypted bundle, photos are likely there
+fetch('contacts.json', { method: 'HEAD' }).then(r => { if (r.ok) photosAvailable = true; }).catch(() => {});
+
+// Load
+loadData().then(({contacts: data, stats}) => {
+  contacts = data;
+  document.getElementById('stat-total').textContent = stats.merged_contacts.toLocaleString();
+  document.getElementById('stat-merged').textContent = stats.multi_source.toLocaleString();
+  document.getElementById('stat-org').textContent = stats.with_org.toLocaleString();
+  // photo count is loaded async via image existence; for now estimate
+  document.getElementById('stat-photo').textContent = '~4.8k';
+
+  document.getElementById('count-all').textContent = stats.merged_contacts.toLocaleString();
+  document.getElementById('count-email').textContent = stats.with_email.toLocaleString();
+  document.getElementById('count-phone').textContent = stats.with_phone.toLocaleString();
+  document.getElementById('count-notes').textContent = stats.with_notes.toLocaleString();
+  document.getElementById('count-multi').textContent = stats.multi_source.toLocaleString();
+  document.getElementById('count-apple').textContent = stats.from_apple.toLocaleString();
+  document.getElementById('count-gmail').textContent = stats.from_gmail.toLocaleString();
+  document.getElementById('count-cal').textContent = stats.from_calendar.toLocaleString();
+  document.getElementById('count-google').textContent = stats.from_google.toLocaleString();
+
+  applyFilters();
+}).catch(err => {
+  console.error(err);
+  document.getElementById('list').innerHTML = '<div class="empty-state">Could not load contacts.json. Run scripts/build_db.py first.</div>';
+});
+</script>
+</body>
+</html>
